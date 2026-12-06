@@ -8,6 +8,7 @@
 
 import '../../lib/env-loader.ts';
 import assert from 'assert';
+import { crossSpawn } from 'cross-spawn-cb';
 import getPort from 'get-port';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -276,5 +277,35 @@ describe('bearer auth http transport', () => {
     } finally {
       await registry2.close();
     }
+  });
+});
+
+// The fixture has no default port: without --port it must fail before binding anything.
+describe('bearer-auth-http fixture without --port', () => {
+  it('exits 2 with the --port message on stderr', (done) => {
+    const child = crossSpawn(process.execPath, [path.join(projectRoot, 'test/lib/servers/bearer-auth-http.mjs')], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const stream = child.stderr;
+    if (!stream) throw new Error('stderr was not piped');
+    let stderr = '';
+    let bound = false;
+    stream.setEncoding('utf8');
+    stream.on('data', (chunk: string) => {
+      stderr += chunk;
+      if (!bound && stderr.includes('Ready on port')) {
+        bound = true;
+        child.kill('SIGKILL');
+      }
+    });
+    child.on('error', done);
+    child.on('close', (code) => {
+      try {
+        assert.ok(!bound, 'the fixture bound a port without --port');
+        assert.strictEqual(code, 2);
+        assert.strictEqual(stderr, 'bearer-auth-http: --port is required and must be a number from 1 to 65535\n');
+        done();
+      } catch (err) {
+        done(err as Error);
+      }
+    });
   });
 });

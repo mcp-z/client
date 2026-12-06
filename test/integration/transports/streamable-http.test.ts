@@ -9,6 +9,7 @@ import '../../lib/env-loader.ts';
 import type { Transport } from '@modelcontextprotocol/client';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import assert from 'assert';
+import { crossSpawn } from 'cross-spawn-cb';
 import getPort from 'get-port';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -230,5 +231,35 @@ describe('http transport', () => {
 
     // TODO: Add automated SSE-only server test when we have a FastMCP test server
     // This would spawn a server that rejects Streamable HTTP and only accepts SSE
+  });
+});
+
+// The fixture has no default port: without --port it must fail before binding anything.
+describe('echo-http fixture without --port', () => {
+  it('exits 2 with the --port message on stderr', (done) => {
+    const child = crossSpawn(process.execPath, [path.join(projectRoot, 'test/lib/servers/echo-http.mjs')], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const stream = child.stderr;
+    if (!stream) throw new Error('stderr was not piped');
+    let stderr = '';
+    let bound = false;
+    stream.setEncoding('utf8');
+    stream.on('data', (chunk: string) => {
+      stderr += chunk;
+      if (!bound && stderr.includes('Ready on port')) {
+        bound = true;
+        child.kill('SIGKILL');
+      }
+    });
+    child.on('error', done);
+    child.on('close', (code) => {
+      try {
+        assert.ok(!bound, 'the fixture bound a port without --port');
+        assert.strictEqual(code, 2);
+        assert.strictEqual(stderr, 'echo-http: --port is required and must be a number from 1 to 65535\n');
+        done();
+      } catch (err) {
+        done(err as Error);
+      }
+    });
   });
 });

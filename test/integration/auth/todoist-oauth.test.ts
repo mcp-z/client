@@ -128,14 +128,13 @@ describe('integration/auth/todoist-oauth', () => {
       }
     });
 
-    it('should connect to Todoist via connectMcpClient with full DCR+OAuth flow', async function () {
+    it('should connect to Todoist via connectMcpClient with full DCR+OAuth flow', async () => {
       // This test proves the ENTIRE flow works end-to-end:
       // 1. RFC 9728 discovery (ai.todoist.net → todoist.com)
       // 2. DCR client registration
       // 3. Browser OAuth authorization (MANUAL - user clicks "Approve")
       // 4. PKCE token exchange
       // 5. MCP connection with Bearer token
-      this.timeout(120000); // 2 minutes for user to complete OAuth
 
       const todoistConfig: ServersConfig = {
         todoist: {
