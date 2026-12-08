@@ -1,4 +1,4 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>DcrAuthenticatorOptions | @mcp-z/client</title><meta name="description" content="Documentation for @mcp-z/client"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>OAuthOptions | @mcp-z/client</title><meta name="description" content="Documentation for @mcp-z/client"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
 <div class="tsd-toolbar-contents container"><a href="../index.html" class="title">@mcp-z/client</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
@@ -8,14 +8,14 @@
 <div class="col-content">
 <div class="tsd-page-title">
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
-<li><a href="" aria-current="page">DcrAuthenticatorOptions</a></li></ul>
-<h1>Interface DcrAuthenticatorOptions</h1></div>
+<li><a href="" aria-current="page">OAuthOptions</a></li></ul>
+<h1>Interface OAuthOptions</h1></div>
 <section class="tsd-panel tsd-comment">
-<div class="tsd-comment tsd-typography"><p>DcrAuthenticator configuration options</p>
+<div class="tsd-comment tsd-typography"><p>How to sign in to an HTTP server: the <code>oauth</code> option of <code>connect</code>, and what <a href="../classes/DcrAuthenticator.html" class="tsd-kind-class">DcrAuthenticator</a> takes</p>
 </div></section>
-<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">DcrAuthenticatorOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#clientmetadataurl">clientMetadataUrl</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#clientname">clientName</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#headless">headless</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#logger">logger</a><span class="tsd-signature-symbol">?:</span> <a href="../types/Logger.html" class="tsd-signature-type tsd-kind-type-alias">Logger</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#redirecturi">redirectUri</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#tokenstore">tokenStore</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Keyv</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">any</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
+<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">OAuthOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#clientmetadataurl">clientMetadataUrl</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#clientname">clientName</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#headless">headless</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#logger">logger</a><span class="tsd-signature-symbol">?:</span> <a href="../types/Logger.html" class="tsd-signature-type tsd-kind-type-alias">Logger</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#redirecturi">redirectUri</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#tokenstore">tokenStore</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Keyv</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">any</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/mcp-z/client/blob/2ce327597359c3fceb478a8cc3e6890665c1103c/src/dcr/dcr-authenticator.ts#L14">src/dcr/dcr-authenticator.ts:14</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/mcp-z/client/blob/a809f0ee3aa8de0a3fbe8e3eb9181f5765495cf3/src/dcr/dcr-authenticator.ts#L14">src/dcr/dcr-authenticator.ts:14</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -40,42 +40,42 @@
 There is no default: without it the client never offers a document and registers (DCR), so a server that offers only CIMD fails with the SDK's error.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/mcp-z/client/blob/2ce327597359c3fceb478a8cc3e6890665c1103c/src/dcr/dcr-authenticator.ts#L27">src/dcr/dcr-authenticator.ts:27</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/mcp-z/client/blob/a809f0ee3aa8de0a3fbe8e3eb9181f5765495cf3/src/dcr/dcr-authenticator.ts#L27">src/dcr/dcr-authenticator.ts:27</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="clientname"><code class="tsd-tag">Optional</code><span>client<wbr/>Name</span><a href="#clientname" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">clientName</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Name the client registers under (DCR). Without it the registration carries no <code>client_name</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/mcp-z/client/blob/2ce327597359c3fceb478a8cc3e6890665c1103c/src/dcr/dcr-authenticator.ts#L29">src/dcr/dcr-authenticator.ts:29</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/mcp-z/client/blob/a809f0ee3aa8de0a3fbe8e3eb9181f5765495cf3/src/dcr/dcr-authenticator.ts#L29">src/dcr/dcr-authenticator.ts:29</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="headless"><code class="tsd-tag">Optional</code><span>headless</span><a href="#headless" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">headless</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span></div>
 <div class="tsd-comment tsd-typography"><p>Headless mode (don't open browser)</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/mcp-z/client/blob/2ce327597359c3fceb478a8cc3e6890665c1103c/src/dcr/dcr-authenticator.ts#L18">src/dcr/dcr-authenticator.ts:18</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/mcp-z/client/blob/a809f0ee3aa8de0a3fbe8e3eb9181f5765495cf3/src/dcr/dcr-authenticator.ts#L18">src/dcr/dcr-authenticator.ts:18</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="logger"><code class="tsd-tag">Optional</code><span>logger</span><a href="#logger" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">logger</span><span class="tsd-signature-symbol">?:</span> <a href="../types/Logger.html" class="tsd-signature-type tsd-kind-type-alias">Logger</a></div>
 <div class="tsd-comment tsd-typography"><p>Optional logger for debug output (defaults to singleton logger)</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/mcp-z/client/blob/2ce327597359c3fceb478a8cc3e6890665c1103c/src/dcr/dcr-authenticator.ts#L22">src/dcr/dcr-authenticator.ts:22</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/mcp-z/client/blob/a809f0ee3aa8de0a3fbe8e3eb9181f5765495cf3/src/dcr/dcr-authenticator.ts#L22">src/dcr/dcr-authenticator.ts:22</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="redirecturi"><code class="tsd-tag">Optional</code><span>redirect<wbr/>Uri</span><a href="#redirecturi" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">redirectUri</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Redirect URI to bind for the OAuth callback, exactly: a taken port fails the sign-in at once, before anything is registered. Without it the system assigns a port when the sign-in starts, on 127.0.0.1.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/mcp-z/client/blob/2ce327597359c3fceb478a8cc3e6890665c1103c/src/dcr/dcr-authenticator.ts#L20">src/dcr/dcr-authenticator.ts:20</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/mcp-z/client/blob/a809f0ee3aa8de0a3fbe8e3eb9181f5765495cf3/src/dcr/dcr-authenticator.ts#L20">src/dcr/dcr-authenticator.ts:20</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="tokenstore"><code class="tsd-tag">Optional</code><span>token<wbr/>Store</span><a href="#tokenstore" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">tokenStore</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Keyv</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">any</span><span class="tsd-signature-symbol">&gt;</span></div>
 <div class="tsd-comment tsd-typography"><p>Custom Keyv store (for testing) - if not provided, uses the shared default <cwd>/.mcp-z/tokens.json</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/mcp-z/client/blob/2ce327597359c3fceb478a8cc3e6890665c1103c/src/dcr/dcr-authenticator.ts#L16">src/dcr/dcr-authenticator.ts:16</a></li></ul></aside></section></section></details></div>
+<li>Defined in <a href="https://github.com/mcp-z/client/blob/a809f0ee3aa8de0a3fbe8e3eb9181f5765495cf3/src/dcr/dcr-authenticator.ts#L16">src/dcr/dcr-authenticator.ts:16</a></li></ul></aside></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
