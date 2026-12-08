@@ -179,7 +179,6 @@ function inferTransportType(config: McpServerEntry): TransportType {
  * @param serverName - Server name from servers config
  * @param options - Connection options (see below)
  * @param options.oauth - How to sign in to an HTTP server that asks for it
- * @param options.dcrAuthenticator - Deprecated name of `oauth`; ignored when `oauth` is given
  * @param options.logger - Logger for connection diagnostics
  * @param options.versionNegotiation - SDK protocol version negotiation (protocol revision
  *   2026-07-28 and later). Omitted by default, which keeps the SDK's `'legacy'` mode:
@@ -212,8 +211,6 @@ export async function connectMcpClient(
   options?: {
     /** How to sign in to an HTTP server that asks for it. */
     oauth?: Partial<OAuthOptions>;
-    /** @deprecated Use `oauth`, which wins when both are given: this one is then ignored as a whole. */
-    dcrAuthenticator?: Partial<OAuthOptions>;
     logger?: Logger;
     versionNegotiation?: VersionNegotiationOptions;
     /**
@@ -322,7 +319,7 @@ export async function connectMcpClient(
       const authenticator = new SignIn({
         headless: false,
         logger,
-        ...(options?.oauth ?? options?.dcrAuthenticator),
+        ...options?.oauth,
       });
 
       // Ensure we have valid tokens (registers and signs in if needed)

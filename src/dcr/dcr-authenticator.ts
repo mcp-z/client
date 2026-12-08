@@ -29,9 +29,6 @@ export interface OAuthOptions {
   clientName?: string;
 }
 
-/** The same options under their other name. */
-export type DcrAuthenticatorOptions = OAuthOptions;
-
 /**
  * DcrAuthenticator manages authentication for MCP HTTP servers.
  * It runs the SDK's auth() over the token store: registration (a client metadata document or DCR), the browser sign-in, and token refresh.

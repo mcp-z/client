@@ -535,25 +535,6 @@ describe('integration/auth/sdk-sign-in: a server that offers registration but no
 });
 
 describe('integration/auth/sdk-sign-in: the client name', () => {
-  async function registeredName(server: Server, options: (oauth: { tokenStore: Keyv; headless: boolean; logger: ReturnType<typeof consentLogger> }) => Parameters<typeof connectMcpClient>[2]): Promise<unknown> {
-    const oauth = { tokenStore: new Keyv(), headless: true, logger: consentLogger(server.base) };
-    const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger: oauth.logger, ...options(oauth) });
-    await client.close();
-    return server.calls.registrations.at(-1)?.client_name;
-  }
-
-  it('reaches the sign-in through the deprecated dcrAuthenticator option', async () => {
-    await withServer({ dcr: true }, async (server) => {
-      assert.strictEqual(await registeredName(server, (oauth) => ({ dcrAuthenticator: { ...oauth, clientName: 'Old Option' } })), 'Old Option');
-    });
-  });
-
-  it('takes oauth when dcrAuthenticator is given too', async () => {
-    await withServer({ dcr: true }, async (server) => {
-      assert.strictEqual(await registeredName(server, (oauth) => ({ oauth: { ...oauth, clientName: 'New Option' }, dcrAuthenticator: { ...oauth, clientName: 'Old Option' } })), 'New Option');
-    });
-  });
-
   const named = (server: Server, clientName: string) => ({ tokenStore: new Keyv(), headless: true, logger: consentLogger(server.base), clientName });
 
   it('comes from the registry oauth on a connect and on the retry searchCapabilities makes', async () => {
@@ -573,23 +554,21 @@ describe('integration/auth/sdk-sign-in: the client name', () => {
     });
   });
 
-  for (const option of ['oauth', 'dcrAuthenticator'] as const) {
-    it(`comes from a connect's own ${option} over the registry oauth`, async () => {
-      await withServer({ dcr: true }, async (server) => {
-        const registry = createServerRegistry({ srv: { type: 'http', url: server.mcpUrl } }, { oauth: named(server, 'Registry') });
-        try {
-          await registry.connect('srv', { [option]: named(server, 'Per Connect') });
+  it("comes from a connect's own oauth over the registry oauth", async () => {
+    await withServer({ dcr: true }, async (server) => {
+      const registry = createServerRegistry({ srv: { type: 'http', url: server.mcpUrl } }, { oauth: named(server, 'Registry') });
+      try {
+        await registry.connect('srv', { oauth: named(server, 'Per Connect') });
 
-          assert.deepStrictEqual(
-            server.calls.registrations.map((body) => body.client_name),
-            ['Per Connect']
-          );
-        } finally {
-          await registry.close();
-        }
-      });
+        assert.deepStrictEqual(
+          server.calls.registrations.map((body) => body.client_name),
+          ['Per Connect']
+        );
+      } finally {
+        await registry.close();
+      }
     });
-  }
+  });
 
   it('is left out of the registration when the application sets none', async () => {
     await withServer({ dcr: true }, async (server) => {

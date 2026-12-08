@@ -25,7 +25,7 @@ export type { JsonValue, PromptArgument, ToolArguments } from './connection/type
 // DCR - Dynamic Client Registration utilities
 export { DcrAuthenticator } from './dcr/dcr-authenticator.ts';
 export { DynamicClientRegistrar } from './dcr/dynamic-client-registrar.ts';
-export type { ClientCredentials, DcrAuthenticatorOptions, DcrRegistrationOptions, OAuthOptions } from './dcr/index.ts';
+export type { ClientCredentials, DcrRegistrationOptions, OAuthOptions } from './dcr/index.ts';
 export {
   type JsonValidator,
   type NativeCallToolResponse,

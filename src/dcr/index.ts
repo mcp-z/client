@@ -4,6 +4,6 @@
  */
 
 export type { ClientCredentials, DcrRegistrationOptions } from '../auth/types.ts';
-export type { DcrAuthenticatorOptions, OAuthOptions } from './dcr-authenticator.ts';
+export type { OAuthOptions } from './dcr-authenticator.ts';
 export { DcrAuthenticator } from './dcr-authenticator.ts';
 export { DynamicClientRegistrar } from './dynamic-client-registrar.ts';

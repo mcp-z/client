@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.9.0] - 2026-12-07
+
+### Removed
+
+- The `dcrAuthenticator` option of `connect` and `registry.connect`, and the `DcrAuthenticatorOptions` type, deprecated in 2.8.0. Rename the option to `oauth` and the type to `OAuthOptions`; the values are unchanged. TypeScript reports the old names as errors; JavaScript that still passes `dcrAuthenticator` is ignored without an error, so its settings (token store, redirect URI, client name and the rest) no longer apply. The `DcrAuthenticator` class is unchanged.
+
 ## [2.8.0] - 2026-12-07
 
 ### Added

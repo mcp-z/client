@@ -90,7 +90,7 @@ export interface CreateServerRegistryOptions {
 
   /**
    * How every connect this registry makes signs in to an HTTP server that asks for it, including the connects `searchCapabilities` makes.
-   * The `oauth` (or deprecated `dcrAuthenticator`) of a single `connect` replaces it as a whole.
+   * The `oauth` of a single `connect` replaces it as a whole.
    */
   oauth?: Partial<OAuthOptions>;
 }
@@ -266,8 +266,6 @@ export interface ServerRegistry {
     options?: {
       /** How to sign in to an HTTP server that asks for it; replaces the registry's `oauth` for this connect. */
       oauth?: Partial<OAuthOptions>;
-      /** @deprecated Use `oauth`, which wins when both are given: this one is then ignored as a whole. */
-      dcrAuthenticator?: Partial<OAuthOptions>;
       logger?: Logger;
       versionNegotiation?: VersionNegotiationOptions;
       clientInfo?: ClientInfo;
@@ -450,7 +448,7 @@ export function createServerRegistry(serversConfig: ServersConfig, options?: Cre
   // Connect internally, then track each returned lease for registry shutdown.
   const connectInternal = async (name: string, connectOptions?: RegistryConnectOptions): Promise<ManagedClient> => {
     const clientInfo = connectOptions?.clientInfo ?? options?.clientInfo;
-    const oauth = connectOptions?.oauth ?? connectOptions?.dcrAuthenticator ?? options?.oauth;
+    const oauth = connectOptions?.oauth ?? options?.oauth;
     const connectingOptions: RegistryConnectOptions = { ...connectOptions, ...(clientInfo && { clientInfo }), ...(oauth && { oauth }) };
     const serverEntry = serversConfig[name];
     if (!serverEntry) {
