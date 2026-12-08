@@ -101,7 +101,8 @@ which enforces:
 `DcrAuthenticator` runs the MCP SDK's `auth()` over a `StoreOAuthProvider`
 (`src/auth/oauth-provider.ts`). Discovery has already been done by
 `probeAuthCapabilities`, so the provider hands it to `auth()` as its discovery
-state, and every request `auth()` makes goes through `discoveryFetch`. When a
+state, and every request `auth()` makes goes through `discoveryFetch`. The
+caller's settings are the `oauth` option of `connect` or of the registry (`OAuthOptions`). When a
 server offers a way to get a client:
 1) **Client identity**, in the SDK's order: a stored client first; else, when
    the caller passed `clientMetadataUrl` and the server sets

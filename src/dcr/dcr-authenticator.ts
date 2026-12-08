@@ -9,9 +9,9 @@ import type { Logger } from '../utils/logger.ts';
 import { SignIn } from './sign-in.ts';
 
 /**
- * DcrAuthenticator configuration options
+ * How to sign in to an HTTP server: the `oauth` option of `connect`, and what {@link DcrAuthenticator} takes
  */
-export interface DcrAuthenticatorOptions {
+export interface OAuthOptions {
   /** Custom Keyv store (for testing) - if not provided, uses the shared default <cwd>/.mcp-z/tokens.json */
   tokenStore?: Keyv;
   /** Headless mode (don't open browser) */
@@ -29,6 +29,9 @@ export interface DcrAuthenticatorOptions {
   clientName?: string;
 }
 
+/** The same options under their other name. */
+export type DcrAuthenticatorOptions = OAuthOptions;
+
 /**
  * DcrAuthenticator manages authentication for MCP HTTP servers.
  * It runs the SDK's auth() over the token store: registration (a client metadata document or DCR), the browser sign-in, and token refresh.
@@ -36,7 +39,7 @@ export interface DcrAuthenticatorOptions {
 export class DcrAuthenticator {
   private signIn: SignIn;
 
-  constructor(options: DcrAuthenticatorOptions) {
+  constructor(options: OAuthOptions) {
     this.signIn = new SignIn(options);
   }
 

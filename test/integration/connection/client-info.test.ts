@@ -79,7 +79,7 @@ describe('integration/connection/client-info', () => {
       it(`sends the caller clientInfo over ${label}`, async () => {
         await withServer(config, async (server) => {
           const logger = consentLogger(server.base);
-          const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, clientInfo: CALLER, dcrAuthenticator: { tokenStore: new Keyv(), headless: true, logger } });
+          const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, clientInfo: CALLER, oauth: { tokenStore: new Keyv(), headless: true, logger } });
           await client.close();
 
           assert.deepStrictEqual(server.calls.initialize.map(pick), Array(expectedCalls).fill(CALLER));
@@ -89,7 +89,7 @@ describe('integration/connection/client-info', () => {
       it(`sends mcp-cli-client 1.0.0 over ${label} when none is given`, async () => {
         await withServer(config, async (server) => {
           const logger = consentLogger(server.base);
-          const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, dcrAuthenticator: { tokenStore: new Keyv(), headless: true, logger } });
+          const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, oauth: { tokenStore: new Keyv(), headless: true, logger } });
           await client.close();
 
           assert.deepStrictEqual(server.calls.initialize.map(pick), Array(expectedCalls).fill(TODAY));
@@ -107,7 +107,7 @@ describe('integration/connection/client-info', () => {
             if (typeof message === 'string' && message.includes('Authentication complete')) server.revokeAll();
           },
         };
-        const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, clientInfo: CALLER, dcrAuthenticator: { tokenStore: new Keyv(), headless: true, logger } });
+        const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, clientInfo: CALLER, oauth: { tokenStore: new Keyv(), headless: true, logger } });
         await client.close();
 
         assert.strictEqual(server.calls.authorize.length, 2, 'signed in twice');
@@ -137,9 +137,9 @@ describe('integration/connection/client-info', () => {
         const logger = consentLogger(server.base);
         const registry = createServerRegistry({ srv: { type: 'http', url: server.mcpUrl } });
         try {
-          const dcrAuthenticator = { tokenStore: new Keyv(), headless: true, logger };
-          await (await registry.connect('srv', { logger, clientInfo: CALLER, dcrAuthenticator })).close();
-          await (await registry.connect('srv', { logger, dcrAuthenticator })).close();
+          const oauth = { tokenStore: new Keyv(), headless: true, logger };
+          await (await registry.connect('srv', { logger, clientInfo: CALLER, oauth })).close();
+          await (await registry.connect('srv', { logger, oauth })).close();
 
           assert.deepStrictEqual(server.calls.initialize.map(pick), [CALLER, TODAY]);
         } finally {

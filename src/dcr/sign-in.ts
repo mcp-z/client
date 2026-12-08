@@ -16,7 +16,7 @@ import type { AuthCapabilities, TokenSet } from '../auth/types.ts';
 import { DEFAULT_STORE_DIR, DEFAULT_STORE_FILE, SHARED_FILE_PROTOCOL, UNBOUND_CALLBACK_URL } from '../constants.ts';
 import { normalizeUrl } from '../lib/url-utils.ts';
 import { logger as defaultLogger, type Logger } from '../utils/logger.ts';
-import type { DcrAuthenticatorOptions } from './dcr-authenticator.ts';
+import type { OAuthOptions } from './dcr-authenticator.ts';
 
 /**
  * Buffer time before token expiry to trigger proactive refresh (5 minutes)
@@ -74,7 +74,7 @@ export class SignIn {
   /** A sign-in whose browser step has started on behalf of a transport. */
   private pending?: Started;
 
-  constructor(options: DcrAuthenticatorOptions) {
+  constructor(options: OAuthOptions) {
     if (options.tokenStore) {
       this.tokenStore = options.tokenStore;
     } else {

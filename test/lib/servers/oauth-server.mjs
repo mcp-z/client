@@ -16,6 +16,7 @@
  * - `omitExpiresIn: true` leaves `expires_in` out of token responses; `redirectRegister(url)` answers the registration endpoint with a 307
  * - `sse: true` serves the same tools over SSE at `/sse` (and answers `/mcp` with 404) instead of Streamable HTTP
  * - `checkRedirectOnRegister: true` makes `/register` GET the origin of each `redirect_uris` entry and record `listening: true|false` beside the registration
+ * - `refuseRegister: true` records each registration and answers it with `invalid_client_metadata`
  * - `calls.initialize` lists the `clientInfo` of every authenticated MCP `initialize` request
  * - `calls` records what each endpoint received; `forgetClients()` makes registered clients unknown (invalid_client);
  *   `revokeAll()` makes every issued access and refresh token unknown; `hangTokens(true)` leaves token requests unanswered
@@ -40,7 +41,7 @@ function redirectAllowed(registered, requested) {
 const random = (prefix) => `${prefix}_${randomBytes(12).toString('hex')}`;
 
 /**
- * @param {{ dcr?: boolean, sse?: boolean, separateAuthServer?: boolean, omitExpiresIn?: boolean, state?: 'wrong' | 'missing', resource?: string, issuer?: string, clientAuth?: 'post', checkRedirectOnRegister?: boolean, noEndpoints?: boolean, tokenRedirectTo?: string, cimd?: { url: string, document: { redirect_uris: string[] } } }} config
+ * @param {{ dcr?: boolean, sse?: boolean, separateAuthServer?: boolean, omitExpiresIn?: boolean, state?: 'wrong' | 'missing', resource?: string, issuer?: string, clientAuth?: 'post', checkRedirectOnRegister?: boolean, noEndpoints?: boolean, refuseRegister?: boolean, tokenRedirectTo?: string, cimd?: { url: string, document: { redirect_uris: string[] } } }} config
  */
 export async function startOAuthServer(config = {}) {
   const { dcr = false, sse = false, cimd } = config;
@@ -99,6 +100,10 @@ export async function startOAuthServer(config = {}) {
     }
     calls.register += 1;
     calls.registrations.push(config.checkRedirectOnRegister ? { ...req.body, listening: await listeningAt(req.body.redirect_uris) } : req.body);
+    if (config.refuseRegister) {
+      res.status(400).json({ error: 'invalid_client_metadata' });
+      return;
+    }
     const clientId = random('client');
     const clientSecret = random('secret');
     clients.set(clientId, { clientSecret, redirectUris: req.body.redirect_uris ?? [] });

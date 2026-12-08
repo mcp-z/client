@@ -170,17 +170,19 @@ const results = await registry.searchCapabilities('message send', {
 - `cwd` - Working directory for spawned processes (default: `process.cwd()`)
 - `env` - Base env for all servers (if set, `process.env` is not merged)
 - `dialects` - Which servers to spawn: `['servers']` (stdio), `['start']` (HTTP start blocks), or both
+- `clientInfo` - The name and version sent to every server (see Client name and version)
+- `oauth` - How to sign in to HTTP servers (see OAuth)
 
 ## OAuth
 
-When an HTTP server publishes OAuth metadata and offers dynamic client registration (DCR) or client metadata documents (CIMD), `connect` signs in before it connects: it opens your browser, waits for the sign-in on a loopback address (`http://127.0.0.1:<port>/callback`), and saves the tokens. The system assigns the port when the browser sign-in starts; `dcrAuthenticator: { redirectUri }` pins one instead, and a taken port fails the sign-in at once, before anything is registered. How the client identifies itself is up to you:
+When an HTTP server publishes OAuth metadata and offers dynamic client registration (DCR) or client metadata documents (CIMD), `connect` signs in before it connects: it opens your browser, waits for the sign-in on a loopback address (`http://127.0.0.1:<port>/callback`), and saves the tokens. The system assigns the port when the browser sign-in starts; `oauth: { redirectUri }` pins one instead, and a taken port fails the sign-in at once, before anything is registered. How the client identifies itself is up to you:
 
-- By default it registers itself (DCR) and keeps the registration with the tokens; a registration the server rejects is replaced by a new one. The registration carries a `client_name` only if you pass `dcrAuthenticator: { clientName }`.
-- If you pass `dcrAuthenticator: { clientMetadataUrl }`, the client sends that URL as its `client_id` to servers that accept client metadata documents, and registers on the others. Nothing is registered at a CIMD server and no client secret is stored. A server that offers only CIMD and gets no `clientMetadataUrl` fails with "Incompatible auth server: does not support dynamic client registration".
+- By default it registers itself (DCR) and keeps the registration with the tokens; a registration the server rejects is replaced by a new one. The registration carries a `client_name` only if you pass `oauth: { clientName }`.
+- If you pass `oauth: { clientMetadataUrl }`, the client sends that URL as its `client_id` to servers that accept client metadata documents, and registers on the others. Nothing is registered at a CIMD server and no client secret is stored. A server that offers only CIMD and gets no `clientMetadataUrl` fails with "Incompatible auth server: does not support dynamic client registration".
 
 A server that offers neither, such as one that needs a pre-registered client id, is connected to without signing in.
 
-Pass a token store via `dcrAuthenticator`:
+Pass a token store via `oauth`:
 
 ```ts
 import Keyv from 'keyv';
@@ -191,9 +193,11 @@ const registry = createServerRegistry({
 });
 
 const client = await registry.connect('todoist', {
-  dcrAuthenticator: { tokenStore: new Keyv() }
+  oauth: { tokenStore: new Keyv() }
 });
 ```
+
+`createServerRegistry(servers, { oauth })` applies it to every connect the registry makes, including the ones `searchCapabilities` makes; the `oauth` of a single `registry.connect` replaces it for that connect.
 
 Without a `tokenStore`, sign-ins are saved in `.mcp-z/tokens.json` in the working directory. A custom `tokenStore` must be a keyv 6 `Keyv` whose store can list its keys (memory, file and sqlite can); `deleteTokens()` needs that to find a server's tokens. Sign-ins saved by keyv 5 in the default store are moved to the keyv 6 format on first use, and sign-ins saved by earlier releases keep working.
 

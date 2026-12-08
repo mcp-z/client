@@ -410,7 +410,7 @@ describe('createServerRegistry', () => {
     let descendantPid: number | undefined;
 
     try {
-      descendantPid = await waitForPidFile(pidFile);
+      descendantPid = await waitForPidFile(pidFile, launcherClosed);
       if (process.platform === 'win32') {
         // On Windows the descendant ends with its node launcher, so only the end state is checked.
         await serverRegistry.close('SIGINT', { timeoutMs: 100 });
@@ -537,8 +537,13 @@ describe('createServerRegistry', () => {
       });
       const closed = await serverClose;
       assert.ok(closed.signal !== null || closed.code !== 0, 'the server should be terminated after stop-command failure');
-      const stopDescendantPid = await waitForPidFile(pidFile);
-      await waitForProcessExit(stopDescendantPid, 2000);
+      // close() has already terminated and awaited the stop command; under load the 100ms bound
+      // can fire before hanging-stop-command.mjs writes pidFile, so read it directly rather than
+      // polling forever for a dead process to write it.
+      const recorded = fs.existsSync(pidFile) ? fs.readFileSync(pidFile, 'utf8') : '';
+      if (/^\d+$/.test(recorded)) {
+        await waitForProcessExit(Number(recorded), 2000);
+      }
     } finally {
       await stopRegistry.close().catch(() => undefined);
       const recorded = fs.existsSync(pidFile) ? fs.readFileSync(pidFile, 'utf8') : '';

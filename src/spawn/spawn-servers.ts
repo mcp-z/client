@@ -12,7 +12,7 @@ import * as process from 'process';
 import { decorateClient, type ManagedClient } from '../client-helpers.ts';
 import { validateServers } from '../config/validate-config.ts';
 import { type ClientInfo, connectMcpClient } from '../connection/connect-client.ts';
-import type { DcrAuthenticatorOptions } from '../dcr/dcr-authenticator.ts';
+import type { OAuthOptions } from '../dcr/dcr-authenticator.ts';
 import { buildCapabilityIndex, type CapabilityClient, searchCapabilities as executeCapabilitySearch, type SearchOptions, type SearchResponse } from '../search/index.ts';
 import type { McpServerEntry, StartConfig, StopCommandConfig, TransportType } from '../types.ts';
 import { type Logger, logger } from '../utils/logger.ts';
@@ -87,6 +87,12 @@ export interface CreateServerRegistryOptions {
    * Legacy fallback: with neither, the client sends `mcp-cli-client` 1.0.0, and the next major removes that fallback and requires one.
    */
   clientInfo?: ClientInfo;
+
+  /**
+   * How every connect this registry makes signs in to an HTTP server that asks for it, including the connects `searchCapabilities` makes.
+   * The `oauth` (or deprecated `dcrAuthenticator`) of a single `connect` replaces it as a whole.
+   */
+  oauth?: Partial<OAuthOptions>;
 }
 
 /**
@@ -255,7 +261,18 @@ export interface ServerRegistry {
    * @param options - Authentication, logging, protocol negotiation, and `clientInfo` (the name and version sent to the server; legacy fallback `mcp-cli-client` 1.0.0, removed by the next major, so set your own)
    * @returns Connected MCP SDK Client
    */
-  connect: (name: string, options?: { dcrAuthenticator?: Partial<DcrAuthenticatorOptions>; logger?: Logger; versionNegotiation?: VersionNegotiationOptions; clientInfo?: ClientInfo }) => Promise<ManagedClient>;
+  connect: (
+    name: string,
+    options?: {
+      /** How to sign in to an HTTP server that asks for it; replaces the registry's `oauth` for this connect. */
+      oauth?: Partial<OAuthOptions>;
+      /** @deprecated Use `oauth`, which wins when both are given: this one is then ignored as a whole. */
+      dcrAuthenticator?: Partial<OAuthOptions>;
+      logger?: Logger;
+      versionNegotiation?: VersionNegotiationOptions;
+      clientInfo?: ClientInfo;
+    }
+  ) => Promise<ManagedClient>;
 
   /**
    * Close all clients and servers gracefully.
@@ -433,7 +450,8 @@ export function createServerRegistry(serversConfig: ServersConfig, options?: Cre
   // Connect internally, then track each returned lease for registry shutdown.
   const connectInternal = async (name: string, connectOptions?: RegistryConnectOptions): Promise<ManagedClient> => {
     const clientInfo = connectOptions?.clientInfo ?? options?.clientInfo;
-    const connectingOptions: RegistryConnectOptions | undefined = clientInfo ? { ...connectOptions, clientInfo } : connectOptions;
+    const oauth = connectOptions?.oauth ?? connectOptions?.dcrAuthenticator ?? options?.oauth;
+    const connectingOptions: RegistryConnectOptions = { ...connectOptions, ...(clientInfo && { clientInfo }), ...(oauth && { oauth }) };
     const serverEntry = serversConfig[name];
     if (!serverEntry) {
       const available = Object.keys(serversConfig).join(', ');

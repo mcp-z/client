@@ -236,7 +236,12 @@ describe('ExistingProcessTransport', () => {
           )
       );
       const allSends = Promise.allSettled(sends);
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      const input = child.stdin;
+      assert.ok(input, 'child stdin should remain available');
+      const queuedStartedAt = Date.now();
+      while (input.writableLength === 0 && Date.now() - queuedStartedAt < 3000) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
       assert.ok(settledCount < sends.length, 'at least one write should remain queued while the child does not read stdin');
 
       await transport.close();
@@ -293,8 +298,13 @@ describe('ExistingProcessTransport', () => {
         })
       );
       allSends = Promise.allSettled(sends);
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      assert.ok((child.stdin?.writableLength ?? 0) > 0, 'large writes should still be queued on the non-reading child');
+      const stdin = child.stdin;
+      assert.ok(stdin, 'child stdin should remain available');
+      const queuedStartedAt = Date.now();
+      while (stdin.writableLength === 0 && Date.now() - queuedStartedAt < 3000) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      assert.ok(stdin.writableLength > 0, 'large writes should still be queued on the non-reading child');
 
       await transport.close();
       if (process.platform === 'win32') child.kill('SIGKILL');

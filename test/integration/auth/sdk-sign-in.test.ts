@@ -17,6 +17,7 @@ import { probeAuthCapabilities } from '../../../src/auth/index.ts';
 import type { TokenSet } from '../../../src/auth/types.ts';
 import { connectMcpClient } from '../../../src/connection/connect-client.ts';
 import { DcrAuthenticator, DynamicClientRegistrar } from '../../../src/dcr/index.ts';
+import { createServerRegistry } from '../../../src/spawn/spawn-servers.ts';
 import { listenOnFreePort } from '../../lib/listen-on-free-port.ts';
 import { startOAuthServer } from '../../lib/servers/oauth-server.mjs';
 import waitFor from '../../lib/wait-for.ts';
@@ -58,7 +59,7 @@ async function entries(store: Keyv): Promise<Record<string, unknown>> {
 
 async function connect(server: Server, store: Keyv, clientMetadataUrl?: string) {
   const logger = consentLogger(server.base);
-  return connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, dcrAuthenticator: { tokenStore: store, headless: true, logger, ...(clientMetadataUrl && { clientMetadataUrl }) } });
+  return connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, oauth: { tokenStore: store, headless: true, logger, ...(clientMetadataUrl && { clientMetadataUrl }) } });
 }
 
 describe('integration/auth/sdk-sign-in', () => {
@@ -362,7 +363,7 @@ function watchedLogger(base: string) {
 }
 
 function connectWatched(server: Server, store: Keyv, logger: ReturnType<typeof watchedLogger>['logger']) {
-  return connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, dcrAuthenticator: { tokenStore: store, headless: true, logger } });
+  return connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, oauth: { tokenStore: store, headless: true, logger } });
 }
 
 describe('integration/auth/sdk-sign-in: a 401 after connect', () => {
@@ -534,6 +535,62 @@ describe('integration/auth/sdk-sign-in: a server that offers registration but no
 });
 
 describe('integration/auth/sdk-sign-in: the client name', () => {
+  async function registeredName(server: Server, options: (oauth: { tokenStore: Keyv; headless: boolean; logger: ReturnType<typeof consentLogger> }) => Parameters<typeof connectMcpClient>[2]): Promise<unknown> {
+    const oauth = { tokenStore: new Keyv(), headless: true, logger: consentLogger(server.base) };
+    const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger: oauth.logger, ...options(oauth) });
+    await client.close();
+    return server.calls.registrations.at(-1)?.client_name;
+  }
+
+  it('reaches the sign-in through the deprecated dcrAuthenticator option', async () => {
+    await withServer({ dcr: true }, async (server) => {
+      assert.strictEqual(await registeredName(server, (oauth) => ({ dcrAuthenticator: { ...oauth, clientName: 'Old Option' } })), 'Old Option');
+    });
+  });
+
+  it('takes oauth when dcrAuthenticator is given too', async () => {
+    await withServer({ dcr: true }, async (server) => {
+      assert.strictEqual(await registeredName(server, (oauth) => ({ oauth: { ...oauth, clientName: 'New Option' }, dcrAuthenticator: { ...oauth, clientName: 'Old Option' } })), 'New Option');
+    });
+  });
+
+  const named = (server: Server, clientName: string) => ({ tokenStore: new Keyv(), headless: true, logger: consentLogger(server.base), clientName });
+
+  it('comes from the registry oauth on a connect and on the retry searchCapabilities makes', async () => {
+    await withServer({ dcr: true, refuseRegister: true }, async (server) => {
+      const registry = createServerRegistry({ srv: { type: 'http', url: server.mcpUrl } }, { oauth: named(server, 'Registry') });
+      try {
+        await assert.rejects(registry.connect('srv'));
+        await assert.rejects(registry.searchCapabilities('ping'));
+
+        assert.deepStrictEqual(
+          server.calls.registrations.map((body) => body.client_name),
+          ['Registry', 'Registry']
+        );
+      } finally {
+        await registry.close();
+      }
+    });
+  });
+
+  for (const option of ['oauth', 'dcrAuthenticator'] as const) {
+    it(`comes from a connect's own ${option} over the registry oauth`, async () => {
+      await withServer({ dcr: true }, async (server) => {
+        const registry = createServerRegistry({ srv: { type: 'http', url: server.mcpUrl } }, { oauth: named(server, 'Registry') });
+        try {
+          await registry.connect('srv', { [option]: named(server, 'Per Connect') });
+
+          assert.deepStrictEqual(
+            server.calls.registrations.map((body) => body.client_name),
+            ['Per Connect']
+          );
+        } finally {
+          await registry.close();
+        }
+      });
+    });
+  }
+
   it('is left out of the registration when the application sets none', async () => {
     await withServer({ dcr: true }, async (server) => {
       const authenticator = await newAuthenticator(server, new Keyv());
@@ -702,7 +759,7 @@ describe('integration/auth/sdk-sign-in: the authorization server cannot be asked
   async function signedIn(server: Server, signal?: AbortSignal) {
     const watch = watchedLogger(server.authBase);
     const store = new Keyv();
-    const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger: watch.logger, signal, dcrAuthenticator: { tokenStore: store, headless: true, logger: watch.logger } });
+    const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger: watch.logger, signal, oauth: { tokenStore: store, headless: true, logger: watch.logger } });
     return { watch, store, client, kept: JSON.stringify(await entries(store)), urlsBefore: watch.authorizeUrls.length };
   }
 
@@ -913,7 +970,7 @@ describe('integration/auth/sdk-sign-in: the callback port is bound before anythi
           if (typeof message === 'string' && message.includes('Authentication complete')) server.revokeAll();
         },
       };
-      const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, dcrAuthenticator: { tokenStore: new Keyv(), headless: true, logger } });
+      const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, oauth: { tokenStore: new Keyv(), headless: true, logger } });
       await client.close();
 
       assert.strictEqual(server.calls.authorize.length, 2, 'signed in twice');

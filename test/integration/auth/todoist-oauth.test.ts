@@ -157,7 +157,7 @@ describe('integration/auth/todoist-oauth', () => {
 
       // Connect using our full OAuth flow
       const client = await connectMcpClient(todoistConfig, 'todoist', {
-        dcrAuthenticator: { tokenStore },
+        oauth: { tokenStore },
       });
 
       // Verify we're actually connected

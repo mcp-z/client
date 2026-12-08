@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.8.0] - 2026-12-07
+
+### Added
+
+- `oauth` option on `connect` and `registry.connect`, with the type `OAuthOptions`: how to sign in to an HTTP server (token store, redirect URI, client metadata URL, client name, headless, logger). `DcrAuthenticatorOptions` remains as another name for the type.
+- `oauth` option on `createServerRegistry`: used by every connect the registry makes, including the ones `searchCapabilities` makes, which before could not be given sign-in settings. The `oauth` or `dcrAuthenticator` of a `registry.connect` replaces it as a whole.
+
+### Deprecated
+
+- The `dcrAuthenticator` option is deprecated and will be removed in the next major: rename it to `oauth`. It still works; when both are given, `oauth` is used and `dcrAuthenticator` is ignored.
+
 ## [2.7.0] - 2026-11-20
 
 ### Added
