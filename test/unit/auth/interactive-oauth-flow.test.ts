@@ -100,7 +100,6 @@ describe('unit/auth/interactive-oauth-flow', () => {
       pkce: true,
       headless: true,
       allowLoopback: true,
-      timeout: 10000,
       logger: recorder.logger,
     });
     const authorizeUrl = await recorder.authorizeUrl;
@@ -127,7 +126,6 @@ describe('unit/auth/interactive-oauth-flow', () => {
       pkce: true,
       headless: true,
       allowLoopback: true,
-      timeout: 10000,
       logger: recorder.logger,
       ...overrides,
     };

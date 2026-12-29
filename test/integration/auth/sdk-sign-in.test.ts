@@ -18,6 +18,7 @@ import type { TokenSet } from '../../../src/auth/types.ts';
 import { connectMcpClient } from '../../../src/connection/connect-client.ts';
 import { DcrAuthenticator, DynamicClientRegistrar } from '../../../src/dcr/index.ts';
 import { createServerRegistry } from '../../../src/spawn/spawn-servers.ts';
+import createConsent from '../../lib/consent.ts';
 import { listenOnFreePort } from '../../lib/listen-on-free-port.ts';
 import { startOAuthServer } from '../../lib/servers/oauth-server.mjs';
 import waitFor from '../../lib/wait-for.ts';
@@ -27,25 +28,25 @@ const CLIENT_METADATA_URL = 'https://client.example.org/oauth/mcp-z-client.json'
 const CLIENT_DOCUMENT = { redirect_uris: ['http://127.0.0.1/callback'] };
 const CIMD = { url: CLIENT_METADATA_URL, document: CLIENT_DOCUMENT };
 
-type Server = Awaited<ReturnType<typeof startOAuthServer>>;
+type Server = Awaited<ReturnType<typeof startOAuthServer>> & { consent: ReturnType<typeof createConsent> };
 
 /** A logger that follows every printed authorization URL, giving consent. */
-function consentLogger(base: string) {
+function consentLogger(server: Server) {
   const noop = () => {};
   return {
     debug: noop,
     warn: noop,
     error: noop,
     info: (message: unknown) => {
-      if (typeof message === 'string' && message.startsWith(`${base}/authorize`)) void fetch(message).catch(() => {});
+      if (typeof message === 'string' && message.startsWith(`${server.base}/authorize`)) server.consent.give(message);
     },
   };
 }
 
 async function withServer(config: Parameters<typeof startOAuthServer>[0], run: (server: Server) => Promise<void>): Promise<void> {
-  const server = await startOAuthServer(config);
+  const server = Object.assign(await startOAuthServer(config), { consent: createConsent() });
   try {
-    await run(server);
+    await Promise.race([run(server), server.consent.failed]);
   } finally {
     await server.close();
   }
@@ -58,7 +59,7 @@ async function entries(store: Keyv): Promise<Record<string, unknown>> {
 }
 
 async function connect(server: Server, store: Keyv, clientMetadataUrl?: string) {
-  const logger = consentLogger(server.base);
+  const logger = consentLogger(server);
   return connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, oauth: { tokenStore: store, headless: true, logger, ...(clientMetadataUrl && { clientMetadataUrl }) } });
 }
 
@@ -339,7 +340,7 @@ describe('integration/auth/sdk-sign-in: a stored token is kept when the server c
 });
 
 /** A logger that gives consent to every printed authorization URL and keeps what it was told. */
-function watchedLogger(base: string) {
+function watchedLogger(server: Server, base = server.base) {
   const authorizeUrls: string[] = [];
   const debug: string[] = [];
   const noop = () => {};
@@ -355,7 +356,7 @@ function watchedLogger(base: string) {
       info: (message: unknown) => {
         if (typeof message === 'string' && message.startsWith(`${base}/authorize`)) {
           authorizeUrls.push(message);
-          void fetch(message).catch(() => {});
+          server.consent.give(message);
         }
       },
     },
@@ -369,7 +370,7 @@ function connectWatched(server: Server, store: Keyv, logger: ReturnType<typeof w
 describe('integration/auth/sdk-sign-in: a 401 after connect', () => {
   it('fails with UnauthorizedError and starts no sign-in, for one request and for concurrent ones', async () => {
     await withServer({ dcr: true }, async (server) => {
-      const watch = watchedLogger(server.base);
+      const watch = watchedLogger(server);
       const client = await connectWatched(server, new Keyv(), watch.logger);
       try {
         const urlsBefore = watch.authorizeUrls.length;
@@ -394,7 +395,7 @@ describe('integration/auth/sdk-sign-in: a 401 after connect', () => {
 
 describe('integration/auth/sdk-sign-in: failures that are not an answer about the credentials', () => {
   async function expiredSignInWatched(server: Server) {
-    const watch = watchedLogger(server.base);
+    const watch = watchedLogger(server);
     const store = new Keyv();
     const capabilities = await probeAuthCapabilities(server.mcpUrl);
     const { default: getPort } = await import('get-port');
@@ -439,7 +440,7 @@ describe('integration/auth/sdk-sign-in: failures that are not an answer about th
 
   it('through the transport 401 hook: a 5xx on refresh keeps the token and starts no sign-in', async () => {
     await withServer({ dcr: true }, async (server) => {
-      const watch = watchedLogger(server.base);
+      const watch = watchedLogger(server);
       const store = new Keyv();
       const client = await connectWatched(server, store, watch.logger);
       try {
@@ -462,7 +463,7 @@ describe('integration/auth/sdk-sign-in: failures that are not an answer about th
 describe('integration/auth/sdk-sign-in: a failed sign-in on Streamable HTTP', () => {
   it('does not fall back to SSE and does not open a second sign-in', async () => {
     await withServer({ dcr: true }, async (server) => {
-      const watch = watchedLogger(server.base);
+      const watch = watchedLogger(server);
       const store = new Keyv();
       const first = await connectWatched(server, store, watch.logger);
       await first.close();
@@ -535,7 +536,7 @@ describe('integration/auth/sdk-sign-in: a server that offers registration but no
 });
 
 describe('integration/auth/sdk-sign-in: the client name', () => {
-  const named = (server: Server, clientName: string) => ({ tokenStore: new Keyv(), headless: true, logger: consentLogger(server.base), clientName });
+  const named = (server: Server, clientName: string) => ({ tokenStore: new Keyv(), headless: true, logger: consentLogger(server), clientName });
 
   it('comes from the registry oauth on a connect and on the retry searchCapabilities makes', async () => {
     await withServer({ dcr: true, refuseRegister: true }, async (server) => {
@@ -583,7 +584,7 @@ describe('integration/auth/sdk-sign-in: the client name', () => {
   it("is the application's value when it sets one", async () => {
     await withServer({ dcr: true }, async (server) => {
       const port = await getPort({ host: '127.0.0.1' });
-      const authenticator = new DcrAuthenticator({ tokenStore: new Keyv(), headless: true, redirectUri: `http://127.0.0.1:${port}/callback`, logger: consentLogger(server.base), clientName: 'My Application' });
+      const authenticator = new DcrAuthenticator({ tokenStore: new Keyv(), headless: true, redirectUri: `http://127.0.0.1:${port}/callback`, logger: consentLogger(server), clientName: 'My Application' });
       await authenticator.ensureAuthenticated(server.mcpUrl, await probeAuthCapabilities(server.mcpUrl));
 
       assert.strictEqual(server.calls.registrations[0]?.client_name, 'My Application');
@@ -736,7 +737,7 @@ describe('integration/auth/sdk-sign-in: a registration endpoint that redirects',
 
 describe('integration/auth/sdk-sign-in: the authorization server cannot be asked through the transport 401 hook', () => {
   async function signedIn(server: Server, signal?: AbortSignal) {
-    const watch = watchedLogger(server.authBase);
+    const watch = watchedLogger(server, server.authBase);
     const store = new Keyv();
     const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger: watch.logger, signal, oauth: { tokenStore: store, headless: true, logger: watch.logger } });
     return { watch, store, client, kept: JSON.stringify(await entries(store)), urlsBefore: watch.authorizeUrls.length };
@@ -819,7 +820,7 @@ async function expire(store: Keyv): Promise<void> {
 /** An authenticator whose callback is on a free 127.0.0.1 port, as connectMcpClient builds it. */
 async function newAuthenticator(server: Server, store: Keyv): Promise<DcrAuthenticator> {
   const port = await getPort({ host: '127.0.0.1' });
-  return new DcrAuthenticator({ tokenStore: store, headless: true, redirectUri: `http://127.0.0.1:${port}/callback`, logger: consentLogger(server.base) });
+  return new DcrAuthenticator({ tokenStore: store, headless: true, redirectUri: `http://127.0.0.1:${port}/callback`, logger: consentLogger(server) });
 }
 
 /** Holds a port on 127.0.0.1 for as long as the test needs it taken. */
@@ -856,7 +857,7 @@ describe('integration/auth/sdk-sign-in: the callback port is bound before anythi
       const held = await holdPort();
       try {
         const store = new Keyv();
-        const authenticator = new DcrAuthenticator({ tokenStore: store, headless: true, redirectUri: `http://127.0.0.1:${held.port}/callback`, logger: consentLogger(server.base) });
+        const authenticator = new DcrAuthenticator({ tokenStore: store, headless: true, redirectUri: `http://127.0.0.1:${held.port}/callback`, logger: consentLogger(server) });
 
         await assert.rejects(authenticator.ensureAuthenticated(server.mcpUrl, await probeAuthCapabilities(server.mcpUrl)), (error: Error) => {
           assert.strictEqual(error.message, `Sign-in callback port 127.0.0.1:${held.port} is already in use (EADDRINUSE)`);
@@ -873,7 +874,7 @@ describe('integration/auth/sdk-sign-in: the callback port is bound before anythi
 
   it('assigns the port when the caller gives no redirect URI', async () => {
     await withServer({ dcr: true }, async (server) => {
-      const authenticator = new DcrAuthenticator({ tokenStore: new Keyv(), headless: true, logger: consentLogger(server.base) });
+      const authenticator = new DcrAuthenticator({ tokenStore: new Keyv(), headless: true, logger: consentLogger(server) });
       await authenticator.ensureAuthenticated(server.mcpUrl, await probeAuthCapabilities(server.mcpUrl));
 
       assert.match(String((server.calls.registrations[0]?.redirect_uris as string[] | undefined)?.[0]), /^http:\/\/127\.0\.0\.1:\d+\/callback$/);
@@ -883,7 +884,7 @@ describe('integration/auth/sdk-sign-in: the callback port is bound before anythi
   it('never gives two concurrent sign-ins the same port', async () => {
     await withServer({ dcr: true }, async (server) => {
       const capabilities = await probeAuthCapabilities(server.mcpUrl);
-      const make = () => new DcrAuthenticator({ tokenStore: new Keyv(), headless: true, logger: consentLogger(server.base) });
+      const make = () => new DcrAuthenticator({ tokenStore: new Keyv(), headless: true, logger: consentLogger(server) });
 
       await Promise.all([make().ensureAuthenticated(server.mcpUrl, capabilities), make().ensureAuthenticated(server.mcpUrl, capabilities)]);
 
@@ -895,7 +896,7 @@ describe('integration/auth/sdk-sign-in: the callback port is bound before anythi
 
   it('starts no listener for a refresh', async () => {
     await withServer({ dcr: true }, async (server) => {
-      const watch = watchedLogger(server.base);
+      const watch = watchedLogger(server);
       const store = new Keyv();
       const capabilities = await probeAuthCapabilities(server.mcpUrl);
       const authenticator = new DcrAuthenticator({ tokenStore: store, headless: true, logger: watch.logger });
@@ -914,7 +915,7 @@ describe('integration/auth/sdk-sign-in: the callback port is bound before anythi
 
   it('registers nothing on a 401 after connect, for a stored sign-in with no refresh token', async () => {
     await withServer({ dcr: true }, async (server) => {
-      const watch = watchedLogger(server.base);
+      const watch = watchedLogger(server);
       const store = new Keyv();
       const capabilities = await probeAuthCapabilities(server.mcpUrl);
       const registration = await fetch(`${server.base}/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:1/callback'] }) });
@@ -940,7 +941,7 @@ describe('integration/auth/sdk-sign-in: the callback port is bound before anythi
 
   it('signs in on a new port when a 401 during connect needs a second sign-in', async () => {
     await withServer({ dcr: true }, async (server) => {
-      const watch = watchedLogger(server.base);
+      const watch = watchedLogger(server);
       // The server forgets every token once the first sign-in is complete, so the connect itself is answered 401.
       const logger = {
         ...watch.logger,

@@ -283,7 +283,7 @@ describe('unit/auth/dcr-authenticator', () => {
 
   describe('default store written by keyv 5', () => {
     const storeFile = () => path.join(workDir, '.mcp-z', 'tokens.json');
-    const debugLogger = (messages: string[]) => ({ debug: (m: string) => messages.push(m), info() {}, warn() {}, error() {} }) as unknown as import('@mcp-z/client').Logger;
+    const debugLogger = (messages: string[]) => ({ debug: (m: string) => messages.push(m), info() {}, warn() {}, error() {} });
 
     const fixture = path.resolve('test/unit/dcr/fixtures/keyv5-client-tokens.json');
     const originalCwd = process.cwd();

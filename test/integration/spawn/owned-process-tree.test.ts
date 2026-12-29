@@ -33,13 +33,13 @@ describe('OwnedProcessTree', () => {
       assert.ok(isProcessAlive(descendantPid), 'descendant should be running before terminate');
       assert.deepStrictEqual(tree.terminate(), { killed: true });
       await childClose;
-      await waitForProcessExit(descendantPid, 2000);
+      await waitForProcessExit(descendantPid);
       assert.strictEqual(tree.isEmpty(), true);
     } finally {
       forceStopProcess(-childPid);
       if (descendantPid && isProcessAlive(descendantPid)) {
         forceStopProcess(descendantPid);
-        await waitForProcessExit(descendantPid, 2000);
+        await waitForProcessExit(descendantPid);
       }
       fs.rmSync(pidFile, { force: true });
     }

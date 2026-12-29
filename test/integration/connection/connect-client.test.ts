@@ -16,7 +16,6 @@ import { connectMcpClient, connectTransportWithTimeout } from '../../../src/conn
 import type { ServerRegistry, ServersConfig } from '../../../src/index.ts';
 import { createServerRegistry } from '../../../src/spawn/spawn-servers.ts';
 import { listenOnFreePort } from '../../lib/listen-on-free-port.ts';
-import { withDeadline } from '../../lib/with-deadline.ts';
 
 // ES module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -228,10 +227,10 @@ describe('registry.connect', () => {
 
     try {
       const pending = connectMcpClient({ stalled: { type: 'http', url: `http://127.0.0.1:${port}/mcp` } }, 'stalled', { signal: controller.signal });
-      await withDeadline(seen, 1000);
+      await seen;
       controller.abort(reason);
-      await assert.rejects(withDeadline(pending, 1000), (error: unknown) => error === reason);
-      await withDeadline(closed, 1000);
+      await assert.rejects(pending, (error: unknown) => error === reason);
+      await closed;
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -281,15 +280,15 @@ describe('registry.connect', () => {
 
     try {
       const pending = connectMcpClient({ stalled: { type: 'http', url: `http://127.0.0.1:${port}/mcp` } }, 'stalled', { signal: controller.signal });
-      await withDeadline(initializeRequest, 1500);
+      await initializeRequest;
       controller.abort(abortError);
-      await assert.rejects(withDeadline(pending, 1500), (error: unknown) => {
+      await assert.rejects(pending, (error: unknown) => {
         assert.ok(error instanceof AggregateError);
         assert.strictEqual(error.cause, abortError);
         assert.deepStrictEqual(error.errors, [abortError, cleanupError]);
         return true;
       });
-      await withDeadline(connectionClosed, 1000);
+      await connectionClosed;
       assert.strictEqual(sseRequests, 0, 'cancellation with cleanup failure must not start SSE fallback');
     } finally {
       transportPrototype.close = originalClose;
@@ -317,13 +316,13 @@ describe('registry.connect', () => {
 
       try {
         const pending = connectTransportWithTimeout(client, createTransport(url), 250, `${transportName} connection`);
-        await withDeadline(seen, 1500);
-        await assert.rejects(withDeadline(pending, 1500), (error: unknown) => {
+        await seen;
+        await assert.rejects(pending, (error: unknown) => {
           assert.ok(!(error instanceof AggregateError), 'a cooperative transport close should complete without cleanup errors');
           assert.match(String(error), new RegExp(`Timeout after 250ms: ${transportName} connection`));
           return true;
         });
-        await withDeadline(closed, 1000);
+        await closed;
       } finally {
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));

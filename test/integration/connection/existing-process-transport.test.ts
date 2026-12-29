@@ -17,6 +17,7 @@ import type { ManagedClient } from '../../../src/client-helpers.ts';
 import { ExistingProcessTransport } from '../../../src/connection/existing-process-transport.ts';
 import type { ServerRegistry, ServersConfig } from '../../../src/index.ts';
 import { createServerRegistry } from '../../../src/spawn/spawn-servers.ts';
+import waitFor from '../../lib/wait-for.ts';
 
 describe('ExistingProcessTransport', () => {
   let registry: ServerRegistry | undefined;
@@ -238,10 +239,7 @@ describe('ExistingProcessTransport', () => {
       const allSends = Promise.allSettled(sends);
       const input = child.stdin;
       assert.ok(input, 'child stdin should remain available');
-      const queuedStartedAt = Date.now();
-      while (input.writableLength === 0 && Date.now() - queuedStartedAt < 3000) {
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
+      await waitFor('the writes to queue on the child stdin', () => (input.writableLength > 0 ? true : undefined));
       assert.ok(settledCount < sends.length, 'at least one write should remain queued while the child does not read stdin');
 
       await transport.close();
@@ -300,10 +298,7 @@ describe('ExistingProcessTransport', () => {
       allSends = Promise.allSettled(sends);
       const stdin = child.stdin;
       assert.ok(stdin, 'child stdin should remain available');
-      const queuedStartedAt = Date.now();
-      while (stdin.writableLength === 0 && Date.now() - queuedStartedAt < 3000) {
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
+      await waitFor('the writes to queue on the child stdin', () => (stdin.writableLength > 0 ? true : undefined));
       assert.ok(stdin.writableLength > 0, 'large writes should still be queued on the non-reading child');
 
       await transport.close();

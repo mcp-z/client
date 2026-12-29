@@ -1,7 +1,6 @@
 import { Client, type Transport } from '@modelcontextprotocol/client';
 import assert from 'assert';
 import { connectTransport } from '../../../src/connection/connect-client.ts';
-import { withDeadline } from '../../lib/with-deadline.ts';
 
 describe('unit/connection/connectTransport', () => {
   it('should preserve client cleanup errors when cancellation closes the transport', async () => {
@@ -51,7 +50,7 @@ describe('unit/connection/connectTransport', () => {
     await started;
     controller.abort(abortError);
 
-    await assert.rejects(withDeadline(connecting, 6000), (error: unknown) => {
+    await assert.rejects(connecting, (error: unknown) => {
       assert.ok(error instanceof AggregateError);
       assert.strictEqual(error.cause, abortError);
       assert.strictEqual(error.errors.length, 2);

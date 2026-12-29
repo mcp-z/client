@@ -12,7 +12,6 @@ import { probeAuthCapabilities as probeAuthCapabilitiesFromSource } from '../../
 import { withAbortTimeout } from '../../../src/connection/connect-client.ts';
 import { listenOnFreePort } from '../../lib/listen-on-free-port.ts';
 import { startDcrTestServer } from '../../lib/servers/dcr-test-server.mjs';
-import { withDeadline } from '../../lib/with-deadline.ts';
 
 describe('unit/auth/capability-discovery', () => {
   let dcrServer: Awaited<ReturnType<typeof startDcrTestServer>>;
@@ -36,7 +35,7 @@ describe('unit/auth/capability-discovery', () => {
     controller.abort(reason);
 
     try {
-      await assert.rejects(withDeadline(probeAuthCapabilitiesFromSource(`http://127.0.0.1:${port}/mcp`, { signal: controller.signal }), 1000), (error: unknown) => error === reason);
+      await assert.rejects(probeAuthCapabilitiesFromSource(`http://127.0.0.1:${port}/mcp`, { signal: controller.signal }), (error: unknown) => error === reason);
       await new Promise<void>((resolve) => setImmediate(resolve));
       assert.strictEqual(requestCount, 0);
     } finally {
@@ -60,10 +59,10 @@ describe('unit/auth/capability-discovery', () => {
 
     try {
       const pending = probeAuthCapabilitiesFromSource(`http://127.0.0.1:${port}/mcp`, { signal: controller.signal });
-      await withDeadline(seen, 1000);
+      await seen;
       controller.abort(reason);
-      await assert.rejects(withDeadline(pending, 1000), (error: unknown) => error === reason);
-      await withDeadline(closed, 1000);
+      await assert.rejects(pending, (error: unknown) => error === reason);
+      await closed;
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -83,9 +82,9 @@ describe('unit/auth/capability-discovery', () => {
 
     try {
       const pending = withAbortTimeout((signal) => probeAuthCapabilitiesFromSource(`http://127.0.0.1:${port}/mcp`, { signal }), 250, 'local capability discovery');
-      await withDeadline(seen, 1000);
-      await assert.rejects(withDeadline(pending, 1000), /Timeout after 250ms: local capability discovery/);
-      await withDeadline(closed, 1000);
+      await seen;
+      await assert.rejects(pending, /Timeout after 250ms: local capability discovery/);
+      await closed;
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

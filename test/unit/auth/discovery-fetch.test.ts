@@ -10,7 +10,6 @@ import assert from 'assert';
 import getPort from 'get-port';
 import { DiscoveryFetchError, discoveryFetch, isLoopbackUrl, readDiscoveryJson } from '../../../src/auth/discovery-fetch.ts';
 import { listenOnFreePort } from '../../lib/listen-on-free-port.ts';
-import { withDeadline } from '../../lib/with-deadline.ts';
 
 describe('unit/auth/discovery-fetch', () => {
   it('should abort an in-flight native HTTP request and close its socket', async () => {
@@ -28,10 +27,10 @@ describe('unit/auth/discovery-fetch', () => {
 
     try {
       const pending = discoveryFetch(`http://127.0.0.1:${port}/.well-known/oauth-authorization-server`, { signal: controller.signal }, 'test discovery', { allowLoopback: true });
-      await withDeadline(seen, 1000);
+      await seen;
       controller.abort(reason);
-      await assert.rejects(withDeadline(pending, 1000), (error: unknown) => error === reason);
-      await withDeadline(closed, 1000);
+      await assert.rejects(pending, (error: unknown) => error === reason);
+      await closed;
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

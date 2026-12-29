@@ -18,17 +18,11 @@ if (mode === 'descendant') {
   });
   if (!child.pid || !pidFile) throw new Error('Could not create the owned descendant');
   await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('Descendant did not report readiness')), 5000);
     child.once('message', (message) => {
-      if (message === 'ready') {
-        clearTimeout(timeout);
-        resolve();
-      }
+      if (message === 'ready') resolve();
     });
-    child.once('error', (error) => {
-      clearTimeout(timeout);
-      reject(error);
-    });
+    child.once('error', reject);
+    child.once('exit', () => reject(new Error('Descendant exited before reporting readiness')));
   }).catch((error) => {
     child.kill();
     throw error;

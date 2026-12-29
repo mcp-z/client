@@ -360,9 +360,7 @@ export async function connectMcpClient(
       // Try modern Streamable HTTP first (protocol version 2025-03-26)
       const transportOptions = httpTransportOptions(serverConfig.headers, authProvider);
 
-      // Type assertion: SDK transport has sessionId: string | undefined but Transport expects string
-      // This is safe at runtime - the undefined is valid per MCP spec
-      connected = await connectWithSignIn(client, () => new StreamableHTTPClientTransport(url, transportOptions) as unknown as Transport, 'StreamableHTTP connection');
+      connected = await connectWithSignIn(client, () => new StreamableHTTPClientTransport(url, transportOptions), 'StreamableHTTP connection');
     } catch (error) {
       // Cancellation and cleanup failures must reach the caller; neither can
       // safely be converted into an SSE fallback attempt.

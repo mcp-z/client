@@ -13,6 +13,7 @@ import assert from 'assert';
 import Keyv from 'keyv';
 import { connectMcpClient } from '../../../src/connection/connect-client.ts';
 import type { ServersConfig } from '../../../src/spawn/spawn-servers.ts';
+import createConsent from '../../lib/consent.ts';
 import { startOAuthServer } from '../../lib/servers/oauth-server.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -27,24 +28,24 @@ async function stdioClientInfo(client: { callTool: (call: { name: string }) => P
   return { name, version };
 }
 
-function consentLogger(base: string) {
+function consentLogger(server: Server) {
   const noop = () => {};
   return {
     debug: noop,
     warn: noop,
     error: noop,
     info: (message: unknown) => {
-      if (typeof message === 'string' && message.startsWith(`${base}/authorize`)) void fetch(message).catch(() => {});
+      if (typeof message === 'string' && message.startsWith(`${server.base}/authorize`)) server.consent.give(message);
     },
   };
 }
 
-type Server = Awaited<ReturnType<typeof startOAuthServer>>;
+type Server = Awaited<ReturnType<typeof startOAuthServer>> & { consent: ReturnType<typeof createConsent> };
 
 async function withServer(config: Parameters<typeof startOAuthServer>[0], run: (server: Server) => Promise<void>): Promise<void> {
-  const server = await startOAuthServer(config);
+  const server = Object.assign(await startOAuthServer(config), { consent: createConsent() });
   try {
-    await run(server);
+    await Promise.race([run(server), server.consent.failed]);
   } finally {
     await server.close();
   }
@@ -78,7 +79,7 @@ describe('integration/connection/client-info', () => {
     ] as const) {
       it(`sends the caller clientInfo over ${label}`, async () => {
         await withServer(config, async (server) => {
-          const logger = consentLogger(server.base);
+          const logger = consentLogger(server);
           const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, clientInfo: CALLER, oauth: { tokenStore: new Keyv(), headless: true, logger } });
           await client.close();
 
@@ -88,7 +89,7 @@ describe('integration/connection/client-info', () => {
 
       it(`sends mcp-cli-client 1.0.0 over ${label} when none is given`, async () => {
         await withServer(config, async (server) => {
-          const logger = consentLogger(server.base);
+          const logger = consentLogger(server);
           const client = await connectMcpClient({ srv: { type: 'http', url: server.mcpUrl } }, 'srv', { logger, oauth: { tokenStore: new Keyv(), headless: true, logger } });
           await client.close();
 
@@ -99,7 +100,7 @@ describe('integration/connection/client-info', () => {
 
     it('sends the caller clientInfo from the client made after a sign-in during connect', async () => {
       await withServer({ dcr: true }, async (server) => {
-        const base = consentLogger(server.base);
+        const base = consentLogger(server);
         // The server forgets every token once the first sign-in is complete, so the first initialize is refused and a second client signs in again.
         const logger = {
           ...base,
@@ -134,7 +135,7 @@ describe('integration/connection/client-info', () => {
 
     it('sends the caller clientInfo to an HTTP server, and mcp-cli-client 1.0.0 when none is given', async () => {
       await withServer({ dcr: true }, async (server) => {
-        const logger = consentLogger(server.base);
+        const logger = consentLogger(server);
         const registry = createServerRegistry({ srv: { type: 'http', url: server.mcpUrl } });
         try {
           const oauth = { tokenStore: new Keyv(), headless: true, logger };

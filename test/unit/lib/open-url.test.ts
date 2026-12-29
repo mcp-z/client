@@ -22,8 +22,8 @@ describe('open-url', () => {
   before(() => {
     dir = scratchDir('index');
     marker = path.join(dir, 'called.log');
-    // Every launcher name resolves to a script that records the call. On Windows the launcher is
-    // powershell.exe, which a script cannot stand in for: an empty PATH makes any spawn reject with ENOENT.
+    // Every launcher name resolves to a script that records the call. On Windows the launcher is powershell.exe by its
+    // absolute SystemRoot path, which PATH does not affect and a script cannot stand in for: no marker is written there.
     if (process.platform !== 'win32') {
       ['open', 'xdg-open', 'powershell.exe'].forEach((name) => writeStub(dir, name, marker));
     }

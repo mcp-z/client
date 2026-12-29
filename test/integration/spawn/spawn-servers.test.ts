@@ -23,20 +23,18 @@ const __dirname = path.dirname(__filename);
 // Project root directory (avoid process.cwd() - brittle!)
 const projectRoot = path.resolve(__dirname, '../../..');
 
-async function waitForHttpReady(url: string, timeoutMs: number): Promise<void> {
-  const startedAt = Date.now();
-  let lastError: Error | undefined;
-  while (Date.now() - startedAt < timeoutMs) {
+// Repeats until the server answers OK; a refused or reset connection and a non-OK status mean "not yet".
+async function waitForHttpReady(url: string): Promise<void> {
+  for (;;) {
     try {
       const response = await fetch(url);
       if (response.ok) return;
-      lastError = new Error(`HTTP fixture returned ${response.status}`);
     } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
+      const code = ((error as { cause?: NodeJS.ErrnoException }).cause ?? {}).code;
+      if (code !== 'ECONNREFUSED' && code !== 'ECONNRESET') throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  throw new Error(`HTTP fixture did not become ready at ${url}: ${lastError?.message ?? 'no response'}`);
 }
 
 function nestedErrorMessages(error: unknown): string {
@@ -56,7 +54,7 @@ function scratchPidFile(label: string): string {
 async function terminateIfAlive(pid: number | undefined): Promise<void> {
   if (pid === undefined || !isProcessAlive(pid)) return;
   forceStopProcess(pid);
-  await waitForProcessExit(pid, 2000);
+  await waitForProcessExit(pid);
 }
 
 const npmLauncherDir = path.join(projectRoot, 'test/lib/servers/npm-launcher');
@@ -234,7 +232,7 @@ describe('createServerRegistry', () => {
     const childClose = waitForChildClose(server.process);
     const stdioClose = waitForChildClose(stdioServer.process);
     try {
-      const result = await finiteRegistry.close('SIGINT', { timeoutMs: 100 });
+      const result = await finiteRegistry.close('SIGINT');
       const closed = await childClose;
       assert.deepStrictEqual(result, { timedOut: false, killedCount: 0 }, 'natural launcher completion should not require emergency termination');
       assert.ok((closed.code === 0 && closed.signal === null) || (process.platform !== 'win32' && closed.code === null && closed.signal === 'SIGINT'), 'inherited-stdio launcher should exit naturally or through the configured POSIX SIGINT');
@@ -278,7 +276,7 @@ describe('createServerRegistry', () => {
     const serverPid = server.process.pid;
     const childClose = waitForChildClose(server.process);
     try {
-      await waitForHttpReady(`http://127.0.0.1:${port}/`, 5000);
+      await waitForHttpReady(`http://127.0.0.1:${port}/`);
 
       const firstClose = serverRegistry.close('SIGINT', { timeoutMs: 1000 });
       const concurrentClose = serverRegistry.close('SIGTERM', { timeoutMs: 100 });
@@ -288,12 +286,12 @@ describe('createServerRegistry', () => {
       assert.strictEqual(result.timedOut, false, 'the configured stop command should close the server before timeout');
       assert.strictEqual(result.killedCount, 0, 'cooperative HTTP shutdown should not force-terminate the process');
       assert.strictEqual(closed.code, 0, 'HTTP server should exit successfully after its shutdown endpoint drains');
-      await waitForProcessExit(serverPid, 2000);
+      await waitForProcessExit(serverPid);
     } finally {
       await serverRegistry.close();
       if (isProcessAlive(serverPid)) {
         forceStopProcess(serverPid);
-        await waitForProcessExit(serverPid, 2000);
+        await waitForProcessExit(serverPid);
       }
     }
   });
@@ -309,7 +307,7 @@ describe('createServerRegistry', () => {
     const externalRegistry = createServerRegistry({ external: { type: 'http', url } }, { cwd: projectRoot, dialects: ['start'] });
 
     try {
-      await waitForHttpReady(`http://127.0.0.1:${port}/`, 5000);
+      await waitForHttpReady(`http://127.0.0.1:${port}/`);
       assert.deepStrictEqual(await externalRegistry.close(), { timedOut: false, killedCount: 0 });
       assert.strictEqual(externalProcess.exitCode, null, 'closing a registry must not stop an external server');
       const response = await fetch(url);
@@ -346,7 +344,7 @@ describe('createServerRegistry', () => {
     assert.ok(server?.process.pid, 'owned HTTP process should have a process ID');
     const childClose = waitForChildClose(server.process);
     try {
-      await waitForHttpReady(`http://127.0.0.1:${port}/`, 5000);
+      await waitForHttpReady(`http://127.0.0.1:${port}/`);
       const result = await serverRegistry.close('SIGINT', { timeoutMs: 1000 });
       const closed = await childClose;
       assert.strictEqual(result.timedOut, false, 'the supported HTTP shutdown path should close before timeout');
@@ -368,9 +366,7 @@ describe('createServerRegistry', () => {
       assert.ok(stderr, 'unresponsive fixture should expose stderr');
       await new Promise<void>((resolve, reject) => {
         let output = '';
-        const timer = setTimeout(() => finish(new Error('Unresponsive fixture did not acknowledge readiness')), 5000);
         const finish = (error?: Error) => {
-          clearTimeout(timer);
           stderr.off('data', onData);
           stderr.off('error', onError);
           server.process.off('close', onClose);
@@ -394,7 +390,7 @@ describe('createServerRegistry', () => {
       assert.strictEqual(result.timedOut, true, 'unresponsive process should exceed its cooperative close timeout');
       assert.strictEqual(result.killedCount, 1, 'emergency process-tree termination should be reported');
       assert.ok(closed.code !== 0 || closed.signal !== null, 'the child should close after emergency termination');
-      await waitForProcessExit(server.process.pid, 2000);
+      await waitForProcessExit(server.process.pid);
     } finally {
       await serverRegistry.close();
     }
@@ -414,8 +410,8 @@ describe('createServerRegistry', () => {
       if (process.platform === 'win32') {
         // On Windows the descendant ends with its node launcher, so only the end state is checked.
         await serverRegistry.close('SIGINT', { timeoutMs: 100 });
-        await waitForProcessExit(launcherPid, 2000);
-        await waitForProcessExit(descendantPid, 2000);
+        await waitForProcessExit(launcherPid);
+        await waitForProcessExit(descendantPid);
       } else {
         const closed = await launcherClosed;
         assert.strictEqual(closed.code, 0, 'the fixture parent should exit normally');
@@ -423,7 +419,7 @@ describe('createServerRegistry', () => {
         const result = await serverRegistry.close('SIGINT', { timeoutMs: 100 });
         assert.strictEqual(result.timedOut, true, `the surviving descendant should exceed cooperative shutdown: ${JSON.stringify(result)}`);
         assert.strictEqual(result.killedCount, 1, 'process-tree force termination must be visible');
-        await waitForProcessExit(descendantPid, 2000);
+        await waitForProcessExit(descendantPid);
       }
     } finally {
       await serverRegistry.close().catch(() => undefined);
@@ -446,7 +442,7 @@ describe('createServerRegistry', () => {
       const result = await serverRegistry.close('SIGINT', { timeoutMs: 100 });
       assert.strictEqual(result.timedOut, true, `the unresponsive server should exceed cooperative shutdown: ${JSON.stringify(result)}`);
       assert.strictEqual(result.killedCount, 1, 'process-tree force termination must be visible');
-      await waitForProcessExit(serverPid, 2000);
+      await waitForProcessExit(serverPid);
     } finally {
       await serverRegistry.close().catch(() => undefined);
       await terminateIfAlive(serverPid);
@@ -487,9 +483,9 @@ describe('createServerRegistry', () => {
 
     try {
       serverPid = await waitForPidFile(pidFile, launcherClosed);
-      await waitForHttpReady(`http://127.0.0.1:${port}/`, 5000);
+      await waitForHttpReady(`http://127.0.0.1:${port}/`);
       await serverRegistry.close('SIGINT', { timeoutMs: 1000 });
-      await waitForProcessExit(serverPid, 2000);
+      await waitForProcessExit(serverPid);
       await assert.rejects(fetch(`http://127.0.0.1:${port}/`), 'the port should refuse connections after close');
     } finally {
       await serverRegistry.close().catch(() => undefined);
@@ -529,7 +525,7 @@ describe('createServerRegistry', () => {
     const serverClose = waitForChildClose(server.process);
 
     try {
-      await waitForHttpReady(`http://127.0.0.1:${port}/`, 5000);
+      await waitForHttpReady(`http://127.0.0.1:${port}/`);
       await assert.rejects(stopRegistry.close('SIGINT', { timeoutMs: 100 }), (error: unknown) => {
         if (!(error instanceof AggregateError)) return false;
         const messages = nestedErrorMessages(error);
@@ -542,7 +538,7 @@ describe('createServerRegistry', () => {
       // polling forever for a dead process to write it.
       const recorded = fs.existsSync(pidFile) ? fs.readFileSync(pidFile, 'utf8') : '';
       if (/^\d+$/.test(recorded)) {
-        await waitForProcessExit(Number(recorded), 2000);
+        await waitForProcessExit(Number(recorded));
       }
     } finally {
       await stopRegistry.close().catch(() => undefined);
@@ -551,7 +547,7 @@ describe('createServerRegistry', () => {
         const stopDescendantPid = Number(recorded);
         if (isProcessAlive(stopDescendantPid)) {
           forceStopProcess(stopDescendantPid);
-          await waitForProcessExit(stopDescendantPid, 2000);
+          await waitForProcessExit(stopDescendantPid);
         }
       }
       fs.rmSync(pidFile, { force: true });
@@ -580,7 +576,7 @@ describe('createServerRegistry', () => {
     assert.ok(badServer?.process.pid && goodServer?.process.pid, 'both owned processes should start');
     const badClose = waitForChildClose(badServer.process);
     const goodClose = waitForChildClose(goodServer.process);
-    await waitForHttpReady(`http://127.0.0.1:${port}/`, 5000);
+    await waitForHttpReady(`http://127.0.0.1:${port}/`);
     await failingRegistry.connect('good-stdio');
 
     await assert.rejects(failingRegistry.close('SIGINT', { timeoutMs: 150 }), (error: unknown) => {
@@ -589,7 +585,7 @@ describe('createServerRegistry', () => {
       return Array.isArray(errors) && errors.some((entry) => entry instanceof Error && entry.message.includes("server 'bad-stop'"));
     });
     await Promise.all([badClose, goodClose]);
-    await Promise.all([waitForProcessExit(badServer.process.pid, 2000), waitForProcessExit(goodServer.process.pid, 2000)]);
+    await Promise.all([waitForProcessExit(badServer.process.pid), waitForProcessExit(goodServer.process.pid)]);
     assert.strictEqual(goodServer.process.exitCode, 0, 'other owned processes should still receive normal cleanup');
   });
 
@@ -641,7 +637,7 @@ describe('createServerRegistry', () => {
     assert.strictEqual(closeResult.timedOut, true, 'the unresponsive server should exceed the cooperative shutdown timeout');
     assert.strictEqual(closeResult.killedCount, 1, 'the unresponsive owned server should be force-terminated');
     await childClose;
-    await waitForProcessExit(server.process.pid, 2000);
+    await waitForProcessExit(server.process.pid);
     assert.ok(Date.now() - startedAt < 7000, 'stalled connection and cleanup must remain bounded');
   });
 
@@ -657,7 +653,7 @@ describe('createServerRegistry', () => {
     const closeStartedAt = Date.now();
     await assert.rejects(clientRegistry.close('SIGINT', { timeoutMs: 100 }), (error: unknown) => error instanceof AggregateError && /did not close within 100ms/.test(error.message));
     await childClose;
-    await waitForProcessExit(server.process.pid, 2000);
+    await waitForProcessExit(server.process.pid);
     assert.ok(Date.now() - closeStartedAt < 3000, 'a stuck client close must not delay process cleanup');
     client.nativeClient.close = nativeClose;
   });

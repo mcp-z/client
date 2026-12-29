@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'child_process';
 import * as process from 'process';
+import waitFor from './wait-for.ts';
 
 export function isProcessAlive(pid: number): boolean {
   try {
@@ -11,12 +12,8 @@ export function isProcessAlive(pid: number): boolean {
   }
 }
 
-export async function waitForProcessExit(pid: number, timeoutMs: number): Promise<void> {
-  const startedAt = Date.now();
-  while (isProcessAlive(pid)) {
-    if (Date.now() - startedAt >= timeoutMs) throw new Error(`Process ${pid} is still running`);
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
+export async function waitForProcessExit(pid: number): Promise<void> {
+  await waitFor(`process ${pid} to exit`, () => (isProcessAlive(pid) ? undefined : true));
 }
 
 export function forceStopProcess(pid: number): void {

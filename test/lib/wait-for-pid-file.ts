@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import waitFor from './wait-for.ts';
 
 interface LauncherClose {
   code: number | null;
@@ -14,7 +15,7 @@ export async function waitForPidFile(pidFile: string, launcherClosed?: Promise<L
   launcherClosed?.then((result) => {
     closed = result;
   });
-  for (;;) {
+  return waitFor(`the pid file ${pidFile}`, () => {
     let text = '';
     try {
       text = fs.readFileSync(pidFile, 'utf8');
@@ -23,6 +24,6 @@ export async function waitForPidFile(pidFile: string, launcherClosed?: Promise<L
     }
     if (/^\d+$/.test(text)) return Number(text);
     if (closed) throw new Error(`The launcher closed (code=${closed.code}, signal=${closed.signal}) before writing ${pidFile}`);
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
+    return undefined;
+  });
 }

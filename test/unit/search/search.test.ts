@@ -1,7 +1,8 @@
 import '../../lib/env-loader.ts';
 import type { CapabilityIndex, IndexedPrompt, IndexedResource, IndexedTool } from '@mcp-z/client';
-import { buildCapabilityIndex, type CapabilityClient, searchCapabilities } from '@mcp-z/client';
-import { ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/client';
+import { buildCapabilityIndex, searchCapabilities } from '@mcp-z/client';
+import { Client, InMemoryTransport, ProtocolError, ProtocolErrorCode, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
+import { Server } from '@modelcontextprotocol/server';
 import assert from 'assert';
 
 describe('searchCapabilities', () => {
@@ -357,18 +358,27 @@ describe('searchCapabilities', () => {
 });
 
 describe('buildCapabilityIndex list failures', () => {
-  const empty = async () => ({ tools: [], prompts: [], resources: [] });
-  function clientWith(overrides: Record<string, () => Promise<unknown>>): CapabilityClient {
-    return { listTools: empty, listPrompts: empty, listResources: empty, ...overrides } as unknown as CapabilityClient;
+  const clients: Client[] = [];
+
+  // A real server over an in-memory transport, connected to a real client.
+  async function connected(server: Server): Promise<Client> {
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    const client = new Client({ name: 'search-test', version: '1.0.0' });
+    await client.connect(clientTransport);
+    clients.push(client);
+    return client;
   }
 
+  afterEach(async () => {
+    await Promise.all(clients.splice(0).map((client) => client.close()));
+  });
+
   it('should tolerate a server that answers MethodNotFound for a list method', async () => {
-    const client = clientWith({
-      listPrompts: async () => {
-        throw new ProtocolError(ProtocolErrorCode.MethodNotFound, 'Method not found');
-      },
-      listTools: async () => ({ tools: [{ name: 'only_tool', inputSchema: { type: 'object' } }] }),
-    });
+    const server = new Server({ name: 'no-prompt-list', version: '1.0.0' }, { capabilities: { tools: {}, prompts: {} } });
+    server.setRequestHandler('tools/list', async () => ({ tools: [{ name: 'only_tool', inputSchema: { type: 'object' } }] }));
+    const client = await connected(server);
+    await assert.rejects(client.listPrompts(), (error: unknown) => error instanceof ProtocolError && error.code === ProtocolErrorCode.MethodNotFound);
 
     const index = await buildCapabilityIndex(new Map([['srv', client]]));
 
@@ -379,24 +389,23 @@ describe('buildCapabilityIndex list failures', () => {
   });
 
   it('should reject when a list call fails for any other reason', async () => {
-    const failure = new Error('connection closed');
-    const client = clientWith({
-      listTools: async () => {
-        throw failure;
-      },
+    const server = new Server({ name: 'closing', version: '1.0.0' }, { capabilities: { tools: {} } });
+    server.setRequestHandler('tools/list', async () => {
+      await server.close();
+      return { tools: [] };
     });
+    const client = await connected(server);
 
-    await assert.rejects(buildCapabilityIndex(new Map([['srv', client]])), (error: unknown) => error === failure);
+    await assert.rejects(buildCapabilityIndex(new Map([['srv', client]])), (error: unknown) => error instanceof SdkError && error.code === SdkErrorCode.ConnectionClosed);
   });
 
   it('should reject on a JSON-RPC error other than MethodNotFound', async () => {
-    const failure = new ProtocolError(ProtocolErrorCode.InternalError, 'boom');
-    const client = clientWith({
-      listResources: async () => {
-        throw failure;
-      },
+    const server = new Server({ name: 'failing', version: '1.0.0' }, { capabilities: { resources: {} } });
+    server.setRequestHandler('resources/list', async () => {
+      throw new ProtocolError(ProtocolErrorCode.InternalError, 'boom');
     });
+    const client = await connected(server);
 
-    await assert.rejects(buildCapabilityIndex(new Map([['srv', client]])), (error: unknown) => error === failure);
+    await assert.rejects(buildCapabilityIndex(new Map([['srv', client]])), (error: unknown) => error instanceof ProtocolError && error.code === ProtocolErrorCode.InternalError && /boom/.test(error.message));
   });
 });
