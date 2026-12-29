@@ -53,6 +53,7 @@ function getValidator(): ReturnType<Ajv['compile']> {
   });
 
   // Add format validators (uri, email, etc.)
+  // @ts-expect-error ajv-formats types describe its ES module build as CommonJS
   addFormats(ajv);
 
   validatorCache = ajv.compile(schema);
