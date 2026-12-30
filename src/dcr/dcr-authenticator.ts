@@ -70,7 +70,9 @@ export class DcrAuthenticator {
    * was given - keys are built from the configured URL, never from the discovered
    * RFC 8707 resource, precisely so this can find them without doing discovery.
    *
-   * The token store must support iteration (see the README); a store that cannot list its keys deletes nothing.
+   * The token store must support iteration (see the README).
+   *
+   * @throws CredentialBindingError when the store cannot list its keys
    */
   async deleteTokens(mcpServerUrl: string): Promise<void> {
     return this.signIn.deleteTokens(mcpServerUrl);

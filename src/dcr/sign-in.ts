@@ -6,7 +6,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type AuthProvider, auth, type FetchLike, UnauthorizedError, validateClientMetadataUrl } from '@modelcontextprotocol/client';
-import type Keyv from 'keyv';
+import { detectKeyvStorage, type Keyv, type KeyvStorageCapability } from 'keyv';
 import createStore, { migrateKeyv5Keys } from 'keyv-registry';
 import { discoveryFetch, isLoopbackUrl } from '../auth/discovery-fetch.ts';
 import { OAuthCallbackListener } from '../auth/oauth-callback-listener.ts';
@@ -45,6 +45,14 @@ function requireIssuer(capabilities: AuthCapabilities): string {
     throw new CredentialBindingError('Authorization server metadata has no issuer - credentials cannot be bound to an authorization server (RFC 8414 requires issuer)');
   }
   return capabilities.issuer;
+}
+
+/** Whether the store can list its keys; `Keyv.iterator()` yields nothing, without an error, when it cannot. */
+function canListKeys(tokenStore: Keyv): boolean {
+  const adapter = tokenStore.store as { capabilities?: Partial<KeyvStorageCapability>; store?: { entries?: unknown } };
+  const capability = adapter.capabilities?.methods ? (adapter.capabilities as KeyvStorageCapability) : detectKeyvStorage(adapter);
+  // A Map-like store is listed through its entries(), which is not reported as an iterator
+  return capability.methods.iterator.exists || (capability.store === 'mapLike' && typeof adapter.store?.entries === 'function');
 }
 
 /**
@@ -134,7 +142,7 @@ export class SignIn {
   async ensureAuthenticated(mcpServerUrl: string, capabilities: AuthCapabilities, signal?: AbortSignal): Promise<TokenSet> {
     throwIfAborted(signal);
     await this.ready();
-    const _issuer = requireIssuer(capabilities);
+    requireIssuer(capabilities);
     const stored = await this.newProvider(mcpServerUrl, capabilities, signal).loadTokenSet();
     if (stored && !isExpiring(stored)) return stored;
     if (stored && !stored.refreshToken) {
@@ -290,18 +298,23 @@ export class SignIn {
    * was given - keys are built from the configured URL, never from the discovered
    * RFC 8707 resource, precisely so this can find them without doing discovery.
    *
-   * The token store must support iteration (see the README); a store that cannot list its keys deletes nothing.
+   * The token store must support iteration (see the README).
+   *
+   * @throws CredentialBindingError when the store cannot list its keys
    */
   async deleteTokens(mcpServerUrl: string): Promise<void> {
     const suffix = `:${normalizeUrl(mcpServerUrl)}`;
     await this.ready();
+    if (!canListKeys(this.tokenStore)) throw new CredentialBindingError('Token store does not support key enumeration, which issuer-keyed credentials require');
 
+    let deleted = 0;
     for await (const [key] of this.tokenStore.iterator()) {
       if (typeof key === 'string' && (key.startsWith('tokens:') || key.startsWith('dcr-tokens:') || key.startsWith('client:')) && key.endsWith(suffix)) {
         await this.tokenStore.delete(key);
+        deleted++;
       }
     }
-    this.logger.debug(`🗑️  Deleted tokens for ${mcpServerUrl}`);
+    if (deleted > 0) this.logger.debug(`🗑️  Deleted tokens for ${mcpServerUrl}`);
   }
 }
 

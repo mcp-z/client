@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.9.5] - 2026-12-29
+
+### Fixed
+
+- `DcrAuthenticator.deleteTokens()` throws when the token store cannot list its keys, instead of deleting nothing and reporting success.
+
 ## [2.9.2] - 2026-12-29
 
 ### Fixed

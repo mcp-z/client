@@ -84,7 +84,7 @@
     "express": "^5.0.0",
     "fs-remove-compat": "^1.1.1",
     "get-port": "5.1.1",
-    "json-schema-to-typescript": "^17.0.2",
+    "json-schema-to-typescript": "^18.1.0",
     "keyv-file": "5.3.3",
     "node-version-use": "^2.4.7",
     "oidc-provider": "^9.16.4",

@@ -199,7 +199,7 @@ const client = await registry.connect('todoist', {
 
 `createServerRegistry(servers, { oauth })` applies it to every connect the registry makes, including the ones `searchCapabilities` makes; the `oauth` of a single `registry.connect` replaces it for that connect.
 
-Without a `tokenStore`, sign-ins are saved in `.mcp-z/tokens.json` in the working directory. A custom `tokenStore` must be a keyv 6 `Keyv` whose store can list its keys (memory, file and sqlite can); `deleteTokens()` needs that to find a server's tokens. Sign-ins saved by keyv 5 in the default store are moved to the keyv 6 format on first use, and sign-ins saved by earlier releases keep working.
+Without a `tokenStore`, sign-ins are saved in `.mcp-z/tokens.json` in the working directory. A custom `tokenStore` must be a keyv 6 `Keyv` whose store can list its keys (memory, file and sqlite can); `deleteTokens()` needs that to find a server's tokens, and throws for a store that cannot. Sign-ins saved by keyv 5 in the default store are moved to the keyv 6 format on first use, and sign-ins saved by earlier releases keep working.
 
 ### Client metadata document
 

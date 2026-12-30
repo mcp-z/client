@@ -409,7 +409,7 @@ describe('createServerRegistry', () => {
       descendantPid = await waitForPidFile(pidFile, launcherClosed);
       if (process.platform === 'win32') {
         // On Windows the descendant ends with its node launcher, so only the end state is checked.
-        await serverRegistry.close('SIGINT', { timeoutMs: 100 });
+        await serverRegistry.close('SIGINT');
         await waitForProcessExit(launcherPid);
         await waitForProcessExit(descendantPid);
       } else {
@@ -484,7 +484,7 @@ describe('createServerRegistry', () => {
     try {
       serverPid = await waitForPidFile(pidFile, launcherClosed);
       await waitForHttpReady(`http://127.0.0.1:${port}/`);
-      await serverRegistry.close('SIGINT', { timeoutMs: 1000 });
+      await serverRegistry.close('SIGINT');
       await waitForProcessExit(serverPid);
       await assert.rejects(fetch(`http://127.0.0.1:${port}/`), 'the port should refuse connections after close');
     } finally {

@@ -256,10 +256,7 @@ describe('ExistingProcessTransport', () => {
 
       const stdin = child.stdin;
       assert.ok(stdin, 'child stdin should remain available');
-      const drainStartedAt = Date.now();
-      while ((stdin.writableLength > 0 || stdin.listenerCount('error') !== baselineStdinErrorListeners) && Date.now() - drainStartedAt < 3000) {
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
+      await waitFor('the child to consume the queued writes', () => (stdin.writableLength === 0 && stdin.listenerCount('error') === baselineStdinErrorListeners ? true : undefined));
       assert.strictEqual(stdin.writableLength, 0, 'the child should consume queued writes after the transport releases them');
       assert.strictEqual(stdin.listenerCount('error'), baselineStdinErrorListeners, 'the pending-write error listener should detach after writes settle');
     } finally {

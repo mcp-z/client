@@ -62,6 +62,37 @@ describe('unit/auth/dcr-authenticator', () => {
     assert.ok(await tokenStore.get('dcr-tokens:https://issuer.example.com:http://other.example.com'), 'other resources are left alone');
   });
 
+  // Keyv stores over a Map with no way to list it: one answering with promises, one synchronous
+  const unlistableStores = {
+    async: (data: Map<string, unknown>) => ({ get: async (k: string) => data.get(k), set: async (k: string, v: unknown) => data.set(k, v), delete: async (k: string) => data.delete(k), clear: async () => data.clear() }),
+    sync: (data: Map<string, unknown>) => ({ get: (k: string) => data.get(k), set: (k: string, v: unknown) => data.set(k, v), delete: (k: string) => data.delete(k), has: (k: string) => data.has(k), clear: () => data.clear() }),
+  };
+
+  for (const [kind, createUnlistable] of Object.entries(unlistableStores)) {
+    it(`should reject deleteTokens for a ${kind} store that cannot list its keys`, async () => {
+      const tokenStore = new Keyv({ store: createUnlistable(new Map()) });
+      const messages: string[] = [];
+      const logger = { debug: (m: string) => messages.push(m), info() {}, warn() {}, error() {} };
+      const authenticator = new DcrAuthenticator({ tokenStore, redirectUri: 'http://localhost:3000/callback', logger });
+      await tokenStore.set('tokens:https://issuer.example.com:http://example.com', { accessToken: 'kept' });
+
+      await assert.rejects(authenticator.deleteTokens('http://example.com'), { name: 'CredentialBindingError', message: /does not support key enumeration/ });
+
+      assert.ok(await tokenStore.get('tokens:https://issuer.example.com:http://example.com'), 'the sign-in is still stored');
+      assert.deepStrictEqual(messages, []);
+    });
+  }
+
+  it('should not report a deletion when the store holds nothing for the server', async () => {
+    const messages: string[] = [];
+    const logger = { debug: (m: string) => messages.push(m), info() {}, warn() {}, error() {} };
+    const authenticator = new DcrAuthenticator({ tokenStore: new Keyv(), redirectUri: 'http://localhost:3000/callback', logger });
+
+    await authenticator.deleteTokens('http://example.com');
+
+    assert.deepStrictEqual(messages, []);
+  });
+
   it('should delete both token families, across every issuer, in one call', async () => {
     const tokenStore = new Keyv();
     const authenticator = new DcrAuthenticator({ tokenStore, redirectUri: 'http://localhost:3000/callback' });
